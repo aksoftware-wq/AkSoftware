@@ -1,0 +1,1853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AK SOFTWARE - Chicken Trading & Poultry ERP</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- jsPDF & SheetJS (XLSX) -->
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    * { font-family: 'Inter', system-ui, -apple-system, sans-serif; box-sizing: border-box; }
+    body { background: #f1f5f9; color: #0f172a; margin: 0; overflow-x: hidden; }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .nav-active { background: #1e293b !important; color: #38bdf8 !important; border-left: 3px solid #0ea5e9; }
+    .mobile-nav-active { color: #0f172a !important; font-weight: 700; }
+    .mobile-nav-active i { color: #0ea5e9 !important; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col md:flex-row">
+
+  <!-- TOAST / MESSAGE BOX (No alert/confirm) -->
+  <div id="toast" class="fixed top-4 right-4 z-50 hidden max-w-sm bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl border border-slate-700 flex items-center gap-3 text-sm transition-all">
+    <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
+    <span id="toastMsg">Message</span>
+  </div>
+
+  <!-- CONFIRM MODAL -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+      <h3 id="confirmTitle" class="text-base font-bold text-slate-900 mb-2">Confirm Action</h3>
+      <p id="confirmText" class="text-sm text-slate-600 mb-5"></p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeConfirm(false)" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-semibold hover:bg-slate-200">Cancel</button>
+        <button id="confirmOkBtn" class="px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-semibold hover:bg-red-700">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT OPENING BALANCE MODAL -->
+  <div id="balanceModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+      <h3 class="text-base font-bold text-slate-900 mb-1">Edit Previous / Opening Balance</h3>
+      <p id="balanceModalParty" class="text-xs text-slate-500 mb-4"></p>
+      <label class="block text-xs font-semibold text-slate-700 mb-1">Opening Balance (₹) <span class="text-slate-400 font-normal">(Negative for Jama)</span></label>
+      <input id="balanceModalInput" type="number" step="0.01" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-sky-500 outline-none mb-4" />
+      <div class="flex justify-end gap-2">
+        <button onclick="closeBalanceModal()" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-semibold">Cancel</button>
+        <button onclick="saveOpeningBalance()" class="px-4 py-2 rounded-lg bg-sky-600 text-white text-sm font-semibold hover:bg-sky-700">Save Balance</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DESKTOP FIXED SIDEBAR -->
+  <aside class="no-print hidden md:flex md:flex-col md:w-64 md:fixed md:inset-y-0 bg-[#0f172a] text-slate-300 z-30 shadow-xl">
+    <div class="p-5 flex items-center gap-3 border-b border-slate-800">
+      <div class="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-2xl shadow-inner">🐔</div>
+      <div>
+        <h1 class="text-white font-extrabold text-base tracking-wide leading-tight">AK SOFTWARE</h1>
+        <p class="text-[11px] text-slate-400 leading-tight mt-0.5">Chicken Trading & Poultry ERP</p>
+      </div>
+    </div>
+
+    <nav class="flex-1 overflow-y-auto py-3 px-2 space-y-1 text-sm font-medium">
+      <button onclick="switchView('dashboard')" data-nav="dashboard" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800/80 transition">
+        <i class="fa-solid fa-table-cells-large w-5 text-center"></i> Dashboard
+      </button>
+      <button onclick="switchView('billing')" data-nav="billing" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800/80 transition">
+        <i class="fa-solid fa-cart-shopping w-5 text-center"></i> Sale & Purchase (बिक्री/खरीद)
+      </button>
+      <button onclick="switchView('parties')" data-nav="parties" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800/80 transition">
+        <i class="fa-solid fa-users w-5 text-center"></i> Parties & Khata
+      </button>
+      <button onclick="switchView('ledger')" data-nav="ledger" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800/80 transition">
+        <i class="fa-solid fa-book-open w-5 text-center"></i> Party Ledger & Bill
+      </button>
+      <button onclick="switchView('stock')" data-nav="stock" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800/80 transition">
+        <i class="fa-solid fa-boxes-stacked w-5 text-center"></i> Stock Management
+      </button>
+      <button onclick="switchView('expenses')" data-nav="expenses" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800/80 transition">
+        <i class="fa-solid fa-money-bill-trend-up w-5 text-center"></i> Expenses & Mortality
+      </button>
+      <button onclick="switchView('receipts')" data-nav="receipts" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800/80 transition">
+        <i class="fa-solid fa-hand-holding-dollar w-5 text-center"></i> Receipts & Payments
+      </button>
+      <button onclick="switchView('reports')" data-nav="reports" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800/80 transition">
+        <i class="fa-solid fa-file-excel w-5 text-center"></i> Reports & Excel
+      </button>
+      <button onclick="switchView('settings')" data-nav="settings" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800/80 transition">
+        <i class="fa-solid fa-cloud-arrow-up w-5 text-center"></i> Cloud Sync & Backup
+      </button>
+    </nav>
+
+    <div class="p-4 border-t border-slate-800 text-[11px] text-slate-400">
+      <div class="flex items-center gap-2 text-emerald-400 font-semibold mb-1">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Local Storage Active
+      </div>
+      <div>Financial Year: 2026-27</div>
+    </div>
+  </aside>
+
+  <!-- MOBILE TOP HEADER -->
+  <header class="no-print md:hidden sticky top-0 z-30 bg-[#0f172a] text-white px-4 py-3 flex items-center justify-between shadow-md">
+    <div class="flex items-center gap-2.5">
+      <span class="text-2xl">🐔</span>
+      <div>
+        <h1 class="font-extrabold text-sm leading-tight">AK SOFTWARE</h1>
+        <p class="text-[10px] text-slate-300 leading-tight">Chicken Trading & Poultry ERP</p>
+      </div>
+    </div>
+    <span id="mobileStatusBadge" class="text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2.5 py-1 rounded-full flex items-center gap-1.5">
+      <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Offline Mode
+    </span>
+  </header>
+
+  <!-- MAIN CONTENT WRAPPER -->
+  <div class="flex-1 md:ml-64 flex flex-col min-h-screen pb-20 md:pb-6">
+
+    <!-- DESKTOP TOP HEADER BAR -->
+    <header class="no-print hidden md:flex sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-6 py-3 items-center justify-between gap-4">
+      <div class="flex items-center gap-4">
+        <div>
+          <h2 id="pageTitle" class="text-lg font-bold text-slate-900 leading-tight">Dashboard</h2>
+          <p class="text-xs text-slate-500">Manage sales, purchases, stock & party khata effortlessly</p>
+        </div>
+        <span id="desktopStatusBadge" class="text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 rounded-full flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Offline / Local Mode
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+          <input id="globalSearch" oninput="handleSearch(this.value)" type="text" placeholder="Search bill or party..." class="pl-8 pr-3 py-1.5 w-48 lg:w-60 bg-slate-100 border border-slate-200 rounded-lg text-xs focus:bg-white focus:ring-2 focus:ring-sky-500 outline-none" />
+        </div>
+        <button onclick="openQuickTxn('SALE')" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-sm transition">+ New Sale (बिक्री)</button>
+        <button onclick="openQuickTxn('PURCHASE')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">+ New Purchase (खरीद)</button>
+        <button onclick="switchView('settings')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 transition"><i class="fa-solid fa-gear mr-1"></i> Shop Info</button>
+        <button onclick="exportJsonBackup()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 transition"><i class="fa-solid fa-download mr-1"></i> Backup</button>
+      </div>
+    </header>
+
+    <!-- CONTENT CONTAINER -->
+    <main class="flex-1 p-3 sm:p-5 max-w-[1440px] w-full mx-auto space-y-5">
+
+      <!-- ==================== DASHBOARD VIEW ==================== -->
+      <section id="view-dashboard" class="space-y-5">
+        <!-- 4 KPI STAT CARDS (2x2 on mobile, 4-col on desktop) -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 border-t-4 border-t-sky-500">
+            <div class="flex justify-between items-start">
+              <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Today's Sales</span>
+              <span class="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center text-xs"><i class="fa-solid fa-arrow-trend-up"></i></span>
+            </div>
+            <div id="kpiSales" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-2">₹0.00</div>
+            <div id="kpiSalesMeta" class="text-[11px] text-slate-500 mt-1">0 kg • 0 Bills</div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 border-t-4 border-t-amber-500">
+            <div class="flex justify-between items-start">
+              <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Today's Purchase</span>
+              <span class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-xs"><i class="fa-solid fa-cart-flatbed"></i></span>
+            </div>
+            <div id="kpiPurchase" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-2">₹0.00</div>
+            <div id="kpiPurchaseMeta" class="text-[11px] text-slate-500 mt-1">0 kg • 0 Bills</div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 border-t-4 border-t-teal-500">
+            <div class="flex justify-between items-start">
+              <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Current Live Stock</span>
+              <span class="w-7 h-7 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center text-xs"><i class="fa-solid fa-scale-balanced"></i></span>
+            </div>
+            <div id="kpiStock" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-2">0.00 kg</div>
+            <div id="kpiStockMeta" class="text-[11px] text-slate-500 mt-1">Broiler: 0 • Layer: 0</div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 border-t-4 border-t-emerald-500">
+            <div class="flex justify-between items-start">
+              <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Net Profit / Loss</span>
+              <span class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-xs"><i class="fa-solid fa-chart-line"></i></span>
+            </div>
+            <div id="kpiPnL" class="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-2">₹0.00</div>
+            <div id="kpiPnLMeta" class="text-[11px] text-slate-500 mt-1">Margin: 0.0%</div>
+          </div>
+        </div>
+
+        <!-- MOBILE QUICK ACTIONS (matches mobile mockup) -->
+        <div class="grid grid-cols-2 gap-3 md:hidden">
+          <button onclick="openQuickTxn('SALE')" class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 flex flex-col items-center gap-1.5 active:scale-95 transition">
+            <span class="w-9 h-9 rounded-full bg-sky-600 text-white flex items-center justify-center"><i class="fa-solid fa-plus"></i></span>
+            <span class="text-xs font-bold text-slate-800">New Sale</span>
+          </button>
+          <button onclick="openQuickTxn('PURCHASE')" class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 flex flex-col items-center gap-1.5 active:scale-95 transition">
+            <span class="w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center"><i class="fa-solid fa-plus"></i></span>
+            <span class="text-xs font-bold text-slate-800">New Purchase</span>
+          </button>
+          <button onclick="switchView('ledger')" class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 flex flex-col items-center gap-1.5 active:scale-95 transition">
+            <span class="w-9 h-9 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-book"></i></span>
+            <span class="text-xs font-bold text-slate-800">Party Ledger</span>
+          </button>
+          <button onclick="switchView('expenses')" class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 flex flex-col items-center gap-1.5 active:scale-95 transition">
+            <span class="w-9 h-9 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center"><i class="fa-solid fa-wallet"></i></span>
+            <span class="text-xs font-bold text-slate-800">Expenses</span>
+          </button>
+        </div>
+
+        <!-- MAIN 2-COL GRID -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- LEFT: QUICK BILLING -->
+          <div id="quickBillingMount" class="lg:col-span-7 bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wide">Quick Billing: Sale / Purchase Entry</h3>
+              <div class="flex bg-slate-100 p-1 rounded-xl">
+                <button id="tabSaleBtn" onclick="setTxnType('SALE')" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow-sm transition">SALE (बिक्री)</button>
+                <button id="tabPurchaseBtn" onclick="setTxnType('PURCHASE')" class="px-4 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">PURCHASE (खरीद)</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+              <div class="sm:col-span-1">
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Select Party</label>
+                <select id="txnParty" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-sky-500 outline-none"></select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Company Name</label>
+                <input id="txnCompany" type="text" placeholder="e.g. BARAMATI" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-sky-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Vehicle No</label>
+                <input id="txnVehicle" type="text" placeholder="e.g. MH-28-BB-9835" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-sky-500 outline-none" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Bill Date</label>
+                <input id="txnDate" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-sky-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Remarks</label>
+                <input id="txnRemarks" type="text" placeholder="e.g. Direct Delivery" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-sky-500 outline-none" />
+              </div>
+            </div>
+
+            <!-- MULTI-ITEM CONTAINER -->
+            <div id="txnItemsContainer" class="space-y-2.5 mb-3"></div>
+            <button onclick="addTxnItemRow()" class="w-full py-2 border border-dashed border-sky-400 bg-sky-50/50 hover:bg-sky-50 text-sky-700 rounded-xl text-xs font-bold mb-4 transition">
+              <i class="fa-solid fa-plus mr-1"></i> Add More Item (2-3 Maal Jodein)
+            </button>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4 items-end bg-slate-50 p-3 rounded-xl border border-slate-200">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Paid Amount (₹)</label>
+                <input id="txnPaid" oninput="recalcTxnTotals()" type="number" step="0.01" placeholder="0.00" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold bg-white outline-none focus:ring-2 focus:ring-sky-500" />
+              </div>
+              <div>
+                <span class="block text-[11px] font-semibold text-slate-500">Grand Total</span>
+                <div id="txnGrandTotal" class="text-lg font-extrabold text-slate-900">₹0.00</div>
+              </div>
+              <div>
+                <span class="block text-[11px] font-semibold text-slate-500">Balance Due</span>
+                <div id="txnBalanceDue" class="text-lg font-extrabold text-rose-600">₹0.00</div>
+              </div>
+            </div>
+
+            <!-- 4 ACTION BUTTONS -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <button onclick="saveTransaction(true)" class="py-2.5 px-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 transition">
+                <i class="fa-solid fa-floppy-disk"></i> Save & Print Bill
+              </button>
+              <button onclick="downloadLastBillPdf()" class="py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 transition">
+                <i class="fa-solid fa-file-pdf"></i> Download PDF
+              </button>
+              <button onclick="downloadExcel()" class="py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 transition">
+                <i class="fa-solid fa-file-excel"></i> Export Excel
+              </button>
+              <button onclick="shareLastBillWhatsApp()" class="py-2.5 px-3 rounded-xl bg-green-500 hover:bg-green-600 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 transition">
+                <i class="fa-brands fa-whatsapp text-sm"></i> WhatsApp Bill
+              </button>
+            </div>
+          </div>
+
+          <!-- RIGHT: LIVE STOCK & MORTALITY ANALYSIS -->
+          <div class="lg:col-span-5 bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 flex flex-col justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wide mb-4">Live Stock & Mortality Analysis</h3>
+              <div class="space-y-4">
+                <div>
+                  <div class="flex justify-between text-xs font-bold mb-1.5">
+                    <span class="flex items-center gap-2">🐔 Broiler Birds</span>
+                    <span id="stockBroilerText" class="text-slate-900">0.00 kg available</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="stockBroilerBar" class="h-full bg-sky-600 rounded-full transition-all duration-500" style="width: 10%"></div>
+                  </div>
+                  <p class="text-[11px] text-slate-500 mt-1">Live poultry broiler inventory</p>
+                </div>
+
+                <div>
+                  <div class="flex justify-between text-xs font-bold mb-1.5">
+                    <span class="flex items-center gap-2">🐓 Layer Birds</span>
+                    <span id="stockLayerText" class="text-slate-900">0.00 kg available</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="stockLayerBar" class="h-full bg-teal-500 rounded-full transition-all duration-500" style="width: 10%"></div>
+                  </div>
+                  <p class="text-[11px] text-slate-500 mt-1">Live poultry layer inventory</p>
+                </div>
+
+                <div class="pt-2 border-t border-slate-100">
+                  <div class="flex justify-between text-xs font-bold mb-1.5">
+                    <span class="flex items-center gap-2 text-rose-600"><i class="fa-solid fa-arrow-trend-down"></i> Recent Mortality / Weight Loss</span>
+                    <span id="mortalityTotalText" class="text-rose-600">0.00 kg deducted</span>
+                  </div>
+                  <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="mortalityBar" class="h-full bg-rose-500 rounded-full transition-all duration-500" style="width: 5%"></div>
+                  </div>
+                  <p id="mortalitySubText" class="text-[11px] text-slate-500 mt-1">No mortality recorded yet</p>
+                </div>
+
+                <div>
+                  <div class="flex justify-between text-xs font-bold mb-1.5">
+                    <span class="flex items-center gap-2 text-amber-600"><i class="fa-solid fa-wallet"></i> Daily Expense Summary</span>
+                    <span id="expenseTotalText" class="text-amber-700">₹0.00</span>
+                  </div>
+                  <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="expenseBar" class="h-full bg-amber-500 rounded-full transition-all duration-500" style="width: 5%"></div>
+                  </div>
+                  <p id="expenseSubText" class="text-[11px] text-slate-500 mt-1">No expenses recorded yet</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-5 flex gap-2">
+              <button onclick="switchView('expenses')" class="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">+ Record Expense</button>
+              <button onclick="switchView('stock')" class="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">Manage Stock</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- BOTTOM 2-COL GRID -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- LEFT: SALES VS PURCHASE TREND + TOP CUSTOMER DUE -->
+          <div class="lg:col-span-5 bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-5">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold text-slate-900">Sales vs Purchase Trend</h3>
+                <div class="flex items-center gap-3 text-[11px] font-semibold">
+                  <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span> Sales</span>
+                  <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-sky-600"></span> Purchase</span>
+                </div>
+              </div>
+              <div id="trendChart" class="h-36 flex items-end justify-between gap-2 pt-4 px-1 border-b border-slate-200"></div>
+            </div>
+
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 mb-3">Top Customer Khata Due</h3>
+              <div id="topDueList" class="space-y-2"></div>
+            </div>
+          </div>
+
+          <!-- RIGHT: RECENT TRANSACTIONS & BILLS -->
+          <div class="lg:col-span-7 bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wide">Recent Transactions & Bills</h3>
+              <button onclick="downloadExcel()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+                <i class="fa-solid fa-file-excel mr-1"></i> Excel Sheet
+              </button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs min-w-[680px]">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                    <th class="py-2.5 px-2.5 font-bold">Date</th>
+                    <th class="py-2.5 px-2.5 font-bold">Bill No</th>
+                    <th class="py-2.5 px-2.5 font-bold">Party Name</th>
+                    <th class="py-2.5 px-2.5 font-bold">Type</th>
+                    <th class="py-2.5 px-2.5 font-bold">Item</th>
+                    <th class="py-2.5 px-2.5 font-bold text-right">Weight</th>
+                    <th class="py-2.5 px-2.5 font-bold text-right">Rate</th>
+                    <th class="py-2.5 px-2.5 font-bold text-right">Total</th>
+                    <th class="py-2.5 px-2.5 font-bold text-center">Status</th>
+                    <th class="py-2.5 px-2.5 font-bold text-center">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="recentTxnTable" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== BILLING VIEW ==================== -->
+      <section id="view-billing" class="hidden space-y-5">
+        <div id="billingViewSlot"></div>
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">All Sale & Purchase Transactions</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs min-w-[760px]">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                  <th class="py-2.5 px-2">Bill No</th>
+                  <th class="py-2.5 px-2">Date</th>
+                  <th class="py-2.5 px-2">Type</th>
+                  <th class="py-2.5 px-2">Party</th>
+                  <th class="py-2.5 px-2">Company</th>
+                  <th class="py-2.5 px-2">Vehicle</th>
+                  <th class="py-2.5 px-2">Item</th>
+                  <th class="py-2.5 px-2 text-right">Weight</th>
+                  <th class="py-2.5 px-2 text-right">Rate</th>
+                  <th class="py-2.5 px-2 text-right">Total</th>
+                  <th class="py-2.5 px-2 text-right">Paid</th>
+                  <th class="py-2.5 px-2 text-right">Due</th>
+                  <th class="py-2.5 px-2 text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="allTxnTable" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PARTIES VIEW ==================== -->
+      <section id="view-parties" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-4 bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 h-fit">
+          <h3 class="text-sm font-bold text-slate-900 mb-4 border-b border-slate-100 pb-2">Add Customer / Supplier</h3>
+          <div class="space-y-3 text-xs">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Party Name *</label>
+              <input id="pName" type="text" placeholder="e.g. AK Traders" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Party Type</label>
+              <select id="pType" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white outline-none focus:ring-2 focus:ring-sky-500">
+                <option value="CUSTOMER">CUSTOMER (ग्राहक)</option>
+                <option value="SUPPLIER">SUPPLIER (फार्म / सप्लायर)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Previous / Opening Balance (₹)</label>
+              <input id="pOpening" type="number" step="0.01" placeholder="0.00 (Negative if Jama)" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Mobile Number</label>
+              <input id="pPhone" type="text" placeholder="e.g. 9876543210" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Address</label>
+              <input id="pAddress" type="text" placeholder="e.g. Nagpur / Sultanpur" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">GST No (Optional)</label>
+              <input id="pGst" type="text" placeholder="Optional" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
+            <button onclick="saveParty()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition">+ Save Party</button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-8 bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+          <h3 class="text-sm font-bold text-slate-900 mb-4 border-b border-slate-100 pb-2">Registered Customers & Suppliers</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs min-w-[600px]">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                  <th class="py-2.5 px-2">ID</th>
+                  <th class="py-2.5 px-2">Party Name</th>
+                  <th class="py-2.5 px-2">Type</th>
+                  <th class="py-2.5 px-2 text-right">Opening Bal</th>
+                  <th class="py-2.5 px-2">Mobile</th>
+                  <th class="py-2.5 px-2">GST No</th>
+                  <th class="py-2.5 px-2 text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="partiesTable" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== LEDGER & RECEIPTS VIEW ==================== -->
+      <section id="view-ledger" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-4 bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 h-fit space-y-3 text-xs">
+          <h3 class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">Udhaar Jama / Receipt Entry</h3>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Select Party</label>
+            <select id="ledgerParty" onchange="renderLedger()" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white outline-none focus:ring-2 focus:ring-sky-500"></select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Payment Date</label>
+            <input id="payDate" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Payment Mode / Bank</label>
+            <input id="payMode" type="text" list="payModesList" placeholder="Cash, UPI, Bank..." value="Cash" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-500" />
+            <datalist id="payModesList">
+              <option value="Cash">
+              <option value="UPI / Online">
+              <option value="Bank Transfer">
+              <option value="ICICI-0156PCC">
+            </datalist>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Amount (₹)</label>
+            <input id="payAmount" type="number" step="0.01" placeholder="e.g. 50000" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Remarks</label>
+            <input id="payRemarks" type="text" placeholder="Optional reference" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <button onclick="savePayment()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition">💾 Save Receipt / Payment</button>
+        </div>
+
+        <div class="lg:col-span-8 bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h3 class="text-sm font-bold text-slate-900">Party Ledger Statement</h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="ledgerPrevBadge" class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold">Prev: ₹0.00</span>
+              <span id="ledgerCloseBadge" class="px-3 py-1 rounded-full bg-rose-50 text-rose-700 text-xs font-bold">Closing: ₹0.00</span>
+              <button onclick="downloadLedgerPdf()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"><i class="fa-solid fa-file-pdf mr-1"></i> PDF</button>
+              <button onclick="downloadLedgerImage()" class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold"><i class="fa-solid fa-image mr-1"></i> Image</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200 mb-4 text-xs">
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">From Date</label>
+              <input id="ledgerFrom" onchange="renderLedger()" type="date" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">To Date</label>
+              <input id="ledgerTo" onchange="renderLedger()" type="date" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div class="flex items-end">
+              <button onclick="clearLedgerFilter()" class="w-full py-1.5 rounded-lg bg-slate-600 hover:bg-slate-700 text-white font-semibold">All Dates</button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs min-w-[680px]">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                  <th class="py-2.5 px-2">Date</th>
+                  <th class="py-2.5 px-2">Company</th>
+                  <th class="py-2.5 px-2">Vehicle</th>
+                  <th class="py-2.5 px-2">Item / Payment</th>
+                  <th class="py-2.5 px-2 text-right">N.WT</th>
+                  <th class="py-2.5 px-2 text-right">Rate</th>
+                  <th class="py-2.5 px-2 text-right">Sales</th>
+                  <th class="py-2.5 px-2 text-right">Receipts</th>
+                  <th class="py-2.5 px-2 text-right">Balance</th>
+                  <th class="py-2.5 px-2 text-center">Del</th>
+                </tr>
+              </thead>
+              <tbody id="ledgerTable" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STOCK VIEW ==================== -->
+      <section id="view-stock" class="hidden space-y-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 border-l-4 border-l-sky-500">
+            <div class="text-xs font-bold text-slate-500 uppercase">Broiler Birds Stock</div>
+            <div id="stockPageBroiler" class="text-3xl font-extrabold text-slate-900 mt-1">0.00 kg</div>
+          </div>
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 border-l-4 border-l-teal-500">
+            <div class="text-xs font-bold text-slate-500 uppercase">Layer Birds Stock</div>
+            <div id="stockPageLayer" class="text-3xl font-extrabold text-slate-900 mt-1">0.00 kg</div>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Reset Stock Balance</h3>
+            <p class="text-xs text-slate-500">Sets Broiler Birds & Layer Birds stock to 0.00 kg without deleting bills or ledger entries.</p>
+          </div>
+          <button onclick="resetStockToZero()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">⚖️ Reset Stock to Zero</button>
+        </div>
+      </section>
+
+      <!-- ==================== EXPENSES & MORTALITY VIEW ==================== -->
+      <section id="view-expenses" class="hidden space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3 text-xs">
+            <h3 class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">Add Daily Expense (गाड़ी भाड़ा / मजदूरी)</h3>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Expense Category *</label>
+              <input id="expCat" type="text" placeholder="e.g. Transport, Labour, Shop Rent" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Amount (₹) *</label>
+              <input id="expAmt" type="number" step="0.01" placeholder="e.g. 1200" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Notes</label>
+              <input id="expNotes" type="text" placeholder="Optional details" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
+            <button onclick="saveExpense()" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm">Save Expense</button>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3 text-xs">
+            <h3 class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">Record Mortality / Weight Loss (स्टॉक कम करें)</h3>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Chicken Item</label>
+              <select id="mortItem" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white outline-none focus:ring-2 focus:ring-sky-500">
+                <option value="Broiler Birds">Broiler Birds</option>
+                <option value="Layer Birds">Layer Birds</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Loss Weight (kg) *</label>
+              <input id="mortWt" type="number" step="0.01" placeholder="e.g. 5.5" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Reason</label>
+              <input id="mortReason" type="text" placeholder="e.g. Transit mortality / shrinkage" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
+            <button onclick="saveMortality()" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm">Deduct Weight Loss</button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+          <h3 class="text-sm font-bold text-slate-900 mb-3">Expenses History</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs min-w-[500px]">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                  <th class="py-2.5 px-2">Date</th>
+                  <th class="py-2.5 px-2">Category</th>
+                  <th class="py-2.5 px-2 text-right">Amount</th>
+                  <th class="py-2.5 px-2">Notes</th>
+                  <th class="py-2.5 px-2 text-center">Action</th>
+                </tr>
+              </thead>
+              <tbody id="expensesTable" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== REPORTS VIEW ==================== -->
+      <section id="view-reports" class="hidden space-y-5">
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Reports & Data Export</h3>
+            <p class="text-xs text-slate-500 mt-1">Export all your Sales & Purchase records to Excel (.xlsx) or print the current report.</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="downloadExcel()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"><i class="fa-solid fa-file-excel mr-1.5"></i> Download Excel (.xlsx)</button>
+            <button onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold"><i class="fa-solid fa-print mr-1.5"></i> Print Page</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SETTINGS, BACKUP & CLOUD SYNC ==================== -->
+      <section id="view-settings" class="hidden space-y-5">
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3 text-xs">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <h3 class="text-sm font-bold text-slate-900">⚙️ Shop Info (Bill / Ledger Header Details)</h3>
+            <button onclick="saveShopInfo()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Save Info</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div><label class="block font-semibold text-slate-600 mb-1">Shop Name</label><input id="siName" type="text" placeholder="e.g. POPULAR CHICKEN CENTER" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>
+            <div><label class="block font-semibold text-slate-600 mb-1">Address</label><input id="siAddr" type="text" placeholder="e.g. Shanti Nagar, Nagpur" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>
+            <div><label class="block font-semibold text-slate-600 mb-1">Mobile Number</label><input id="siMobile" type="text" placeholder="e.g. +91 9876543210" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>
+            <div><label class="block font-semibold text-slate-600 mb-1">GST No (Optional)</label><input id="siGst" type="text" placeholder="Optional" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>
+            <div><label class="block font-semibold text-slate-600 mb-1">Bank / UPI Details</label><input id="siBank" type="text" placeholder="e.g. ICICI-0156PCC" class="w-full px-3 py-2 border border-slate-300 rounded-lg" /></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3 text-xs">
+            <h3 class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">📦 JSON Backup & Restore</h3>
+            <p class="text-slate-500">Save your entire business data to a JSON file or restore from a previous backup.</p>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="exportJsonBackup()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold">⬇️ Download Backup (JSON)</button>
+              <label class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-800 text-white font-bold cursor-pointer">
+                ⬆️ Restore (JSON)
+                <input type="file" accept=".json" class="hidden" onchange="importJsonBackup(this)" />
+              </label>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-purple-200 space-y-3 text-xs">
+            <h3 class="text-sm font-bold text-purple-900 border-b border-purple-100 pb-2">☁️ Online Live Sync (Firebase Realtime DB)</h3>
+            <input id="cloudUrlInput" type="text" placeholder="https://your-project-default-rtdb.firebaseio.com" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+            <div class="flex flex-wrap gap-2">
+              <button onclick="saveCloudUrl()" class="px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold">Save & Connect</button>
+              <button onclick="pushToCloud()" class="px-3 py-2 rounded-lg bg-purple-600 text-white font-bold">Push Local → Cloud</button>
+              <button onclick="pullFromCloud()" class="px-3 py-2 rounded-lg bg-sky-600 text-white font-bold">Pull Cloud → Local</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MOBILE FIXED BOTTOM NAVIGATION -->
+  <nav class="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-5 py-2 px-1 shadow-lg">
+    <button onclick="switchView('dashboard')" data-mnav="dashboard" class="mnav-btn flex flex-col items-center gap-0.5 text-[10px] text-slate-500">
+      <i class="fa-solid fa-house text-base"></i><span>Dashboard</span>
+    </button>
+    <button onclick="switchView('billing')" data-mnav="billing" class="mnav-btn flex flex-col items-center gap-0.5 text-[10px] text-slate-500">
+      <i class="fa-solid fa-file-invoice text-base"></i><span>Billing</span>
+    </button>
+    <button onclick="switchView('parties')" data-mnav="parties" class="mnav-btn flex flex-col items-center gap-0.5 text-[10px] text-slate-500">
+      <i class="fa-solid fa-users text-base"></i><span>Parties</span>
+    </button>
+    <button onclick="switchView('ledger')" data-mnav="ledger" class="mnav-btn flex flex-col items-center gap-0.5 text-[10px] text-slate-500">
+      <i class="fa-solid fa-book-open text-base"></i><span>Ledger</span>
+    </button>
+    <button onclick="switchView('settings')" data-mnav="settings" class="mnav-btn flex flex-col items-center gap-0.5 text-[10px] text-slate-500">
+      <i class="fa-solid fa-gear text-base"></i><span>Settings</span>
+    </button>
+  </nav>
+
+  <script>
+    // ==================== STATE & STORAGE ====================
+    const STORAGE_KEY = 'ak_software_erp_db_v2';
+    const SHOP_KEY = 'ak_shop_info_v2';
+    const CLOUD_KEY = 'ak_cloud_url_v2';
+
+    let currentView = 'dashboard';
+    let currentTxnType = 'SALE';
+    let txnItems = [{ itemName: 'Broiler Birds', birds: 0, weight: '', rate: '', tcs: 0 }];
+    let searchQuery = '';
+    let editingBalancePartyId = null;
+    let confirmCallback = null;
+
+    function defaultDB() {
+      return {
+        parties: [
+          { party_id: 1, party_name: 'Venky Poultry Farm', party_type: 'SUPPLIER', phone: '9876543210', address: '', gst_no: '', opening_balance: 0 },
+          { party_id: 2, party_name: 'Pramodh Broiler Traders', party_type: 'CUSTOMER', phone: '9123456780', address: '', gst_no: '', opening_balance: 0 }
+        ],
+        stock: [
+          { item_name: 'Broiler Birds', available_weight_kg: 0 },
+          { item_name: 'Layer Birds', available_weight_kg: 0 }
+        ],
+        transactions: [],
+        expenses: [],
+        mortality: [],
+        payments: []
+      };
+    }
+
+    function getDB() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const d = defaultDB();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
+          return d;
+        }
+        const parsed = JSON.parse(raw);
+        parsed.parties = parsed.parties || [];
+        parsed.stock = parsed.stock || [{ item_name: 'Broiler Birds', available_weight_kg: 0 }, { item_name: 'Layer Birds', available_weight_kg: 0 }];
+        parsed.transactions = parsed.transactions || [];
+        parsed.expenses = parsed.expenses || [];
+        parsed.mortality = parsed.mortality || [];
+        parsed.payments = parsed.payments || [];
+        return parsed;
+      } catch (e) {
+        return defaultDB();
+      }
+    }
+    function saveDB(db) { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); }
+
+    function getShopInfo() {
+      try {
+        return JSON.parse(localStorage.getItem(SHOP_KEY)) || { shopName: '', address: '', mobile: '', gstNo: '', bankDetails: '' };
+      } catch (e) {
+        return { shopName: '', address: '', mobile: '', gstNo: '', bankDetails: '' };
+      }
+    }
+
+    // ==================== HELPERS ====================
+    function todayISO() { return new Date().toISOString().slice(0, 10); }
+    function fmtDate(dt) {
+      if (!dt) return '';
+      const p = String(dt).slice(0, 10).split('-');
+      return p.length === 3 ? `${p[2]}.${p[1]}.${p[0]}` : dt;
+    }
+    function fmtIn(val) {
+      const n = Number(val || 0);
+      const neg = n < 0;
+      const abs = Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return (neg ? '-' : '') + abs;
+    }
+
+    let toastTimer;
+    function showToast(msg, type = 'success') {
+      const el = document.getElementById('toast');
+      const icon = document.getElementById('toastIcon');
+      document.getElementById('toastMsg').textContent = msg;
+      icon.className = type === 'error'
+        ? 'fa-solid fa-circle-exclamation text-rose-400 text-lg'
+        : 'fa-solid fa-circle-check text-emerald-400 text-lg';
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function openConfirm(title, text, onOk) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmText').textContent = text;
+      document.getElementById('confirmModal').classList.remove('hidden');
+      confirmCallback = onOk;
+    }
+    function closeConfirm(ok) {
+      document.getElementById('confirmModal').classList.add('hidden');
+      if (ok && confirmCallback) confirmCallback();
+      confirmCallback = null;
+    }
+    document.getElementById('confirmOkBtn').addEventListener('click', () => closeConfirm(true));
+
+    // ==================== NAVIGATION ====================
+    const VIEW_TITLES = {
+      dashboard: 'Dashboard',
+      billing: 'Sale & Purchase (बिक्री/खरीद)',
+      parties: 'Parties & Khata',
+      ledger: 'Party Ledger & Bill',
+      stock: 'Stock Management',
+      expenses: 'Expenses & Mortality',
+      receipts: 'Receipts & Payments',
+      reports: 'Reports & Excel',
+      settings: 'Cloud Sync & Backup'
+    };
+
+    function switchView(view) {
+      const targetView = view === 'receipts' ? 'ledger' : view;
+      currentView = targetView;
+      document.querySelectorAll('main > section').forEach(sec => sec.classList.add('hidden'));
+      const el = document.getElementById('view-' + targetView);
+      if (el) el.classList.remove('hidden');
+
+      document.getElementById('pageTitle').textContent = VIEW_TITLES[view] || 'AK SOFTWARE';
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('nav-active', b.dataset.nav === view));
+      document.querySelectorAll('.mnav-btn').forEach(b => b.classList.toggle('mobile-nav-active', b.dataset.mnav === targetView));
+
+      // Move quick billing card smoothly between dashboard & billing view
+      const billingCard = document.getElementById('quickBillingMount');
+      if (targetView === 'billing') {
+        document.getElementById('billingViewSlot').appendChild(billingCard);
+      } else if (targetView === 'dashboard') {
+        const grid = document.querySelector('#view-dashboard .lg\\:grid-cols-12');
+        grid.insertBefore(billingCard, grid.firstChild);
+      }
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openQuickTxn(type) {
+      setTxnType(type);
+      switchView('billing');
+    }
+
+    function handleSearch(val) {
+      searchQuery = String(val || '').trim().toLowerCase();
+      renderTransactions();
+    }
+
+    // ==================== MULTI-ITEM BILLING ====================
+    function setTxnType(type) {
+      currentTxnType = type;
+      const sBtn = document.getElementById('tabSaleBtn');
+      const pBtn = document.getElementById('tabPurchaseBtn');
+      if (type === 'SALE') {
+        sBtn.className = 'px-4 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow-sm transition';
+        pBtn.className = 'px-4 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+      } else {
+        pBtn.className = 'px-4 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition';
+        sBtn.className = 'px-4 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+      }
+    }
+
+    function renderTxnItems() {
+      const wrap = document.getElementById('txnItemsContainer');
+      wrap.innerHTML = txnItems.map((it, i) => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <div class="flex justify-between items-center text-[11px] font-bold text-sky-800">
+            <span>🐔 Item #${i + 1}</span>
+            ${txnItems.length > 1 ? `<button onclick="removeTxnItemRow(${i})" class="text-rose-600 hover:underline">✕ Remove</button>` : ''}
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+            <div class="col-span-2 sm:col-span-1">
+              <label class="block text-[10px] font-semibold text-slate-500">Item</label>
+              <select onchange="updateTxnItem(${i}, 'itemName', this.value)" class="w-full px-2 py-1.5 border border-slate-300 rounded-lg bg-white">
+                <option value="Broiler Birds" ${it.itemName === 'Broiler Birds' ? 'selected' : ''}>Broiler Birds</option>
+                <option value="Layer Birds" ${it.itemName === 'Layer Birds' ? 'selected' : ''}>Layer Birds</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500">Birds</label>
+              <input type="number" value="${it.birds}" oninput="updateTxnItem(${i}, 'birds', this.value)" class="w-full px-2 py-1.5 border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500">Net Wt (kg)*</label>
+              <input type="number" step="0.01" value="${it.weight}" oninput="updateTxnItem(${i}, 'weight', this.value)" placeholder="150" class="w-full px-2 py-1.5 border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500">Rate/kg (₹)*</label>
+              <input type="number" step="0.01" value="${it.rate}" oninput="updateTxnItem(${i}, 'rate', this.value)" placeholder="115" class="w-full px-2 py-1.5 border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500">TCS (₹)</label>
+              <input type="number" step="0.01" value="${it.tcs}" oninput="updateTxnItem(${i}, 'tcs', this.value)" class="w-full px-2 py-1.5 border border-slate-300 rounded-lg bg-white" />
+            </div>
+          </div>
+          <div class="text-right text-[11px] font-bold text-teal-700">
+            Item Total: ₹${fmtIn(((Number(it.weight) || 0) * (Number(it.rate) || 0)) + (Number(it.tcs) || 0))}
+          </div>
+        </div>
+      `).join('');
+      recalcTxnTotals();
+    }
+
+    function addTxnItemRow() {
+      txnItems.push({ itemName: 'Broiler Birds', birds: 0, weight: '', rate: '', tcs: 0 });
+      renderTxnItems();
+    }
+    function removeTxnItemRow(i) {
+      txnItems.splice(i, 1);
+      renderTxnItems();
+    }
+    function updateTxnItem(i, key, val) {
+      txnItems[i][key] = val;
+      recalcTxnTotals();
+    }
+    function recalcTxnTotals() {
+      const grand = txnItems.reduce((s, it) => s + ((Number(it.weight) || 0) * (Number(it.rate) || 0)) + (Number(it.tcs) || 0), 0);
+      const paid = Number(document.getElementById('txnPaid').value || 0);
+      document.getElementById('txnGrandTotal').textContent = '₹' + fmtIn(grand);
+      document.getElementById('txnBalanceDue').textContent = '₹' + fmtIn(grand - paid);
+    }
+
+    function saveTransaction(shouldRender = true) {
+      const db = getDB();
+      const partyId = Number(document.getElementById('txnParty').value);
+      if (!partyId) { showToast('Please select a Party!', 'error'); return; }
+      const valid = txnItems.filter(it => Number(it.weight) > 0 && Number(it.rate) > 0);
+      if (!valid.length) { showToast('Kam se kam ek item ka Weight aur Rate bharein!', 'error'); return; }
+
+      if (currentTxnType === 'SALE') {
+        const req = {};
+        valid.forEach(it => req[it.itemName] = (req[it.itemName] || 0) + Number(it.weight));
+        for (const name in req) {
+          const st = db.stock.find(s => s.item_name === name);
+          if (!st || st.available_weight_kg < req[name]) {
+            showToast(`Insufficient stock for ${name}! Available: ${st ? st.available_weight_kg.toFixed(2) : 0} kg`, 'error');
+            return;
+          }
+        }
+      }
+
+      const party = db.parties.find(p => p.party_id === partyId);
+      const billNo = 'BILL-' + Math.floor(1000 + Math.random() * 9000);
+      const txnDate = document.getElementById('txnDate').value || todayISO();
+      const company = document.getElementById('txnCompany').value.trim();
+      const vehicle = document.getElementById('txnVehicle').value.trim();
+      const remarks = document.getElementById('txnRemarks').value.trim();
+      let remainingPaid = Number(document.getElementById('txnPaid').value || 0);
+
+      valid.forEach((it, idx) => {
+        const st = db.stock.find(s => s.item_name === it.itemName);
+        const wt = Number(it.weight);
+        const rt = Number(it.rate);
+        const tcs = Number(it.tcs || 0);
+        const tot = (wt * rt) + tcs;
+        if (currentTxnType === 'SALE') st.available_weight_kg -= wt;
+        else st.available_weight_kg += wt;
+
+        const itemPaid = idx === valid.length - 1 ? remainingPaid : Math.min(remainingPaid, tot);
+        remainingPaid = Math.max(0, remainingPaid - itemPaid);
+
+        db.transactions.unshift({
+          txn_uid: Date.now() + '-' + idx + '-' + Math.random().toString(36).slice(2, 6),
+          bill_no: billNo,
+          txn_date: txnDate,
+          txn_type: currentTxnType,
+          party_id: partyId,
+          party_name: party ? party.party_name : 'Unknown',
+          company_name: company,
+          vehicle_no: vehicle,
+          remarks,
+          item_name: it.itemName,
+          birds_count: Number(it.birds || 0),
+          net_weight_kg: wt,
+          rate_per_kg: rt,
+          tcs_amount: tcs,
+          total_amount: tot,
+          paid_amount: itemPaid,
+          balance_due: tot - itemPaid
+        });
+      });
+
+      saveDB(db);
+      txnItems = [{ itemName: 'Broiler Birds', birds: 0, weight: '', rate: '', tcs: 0 }];
+      document.getElementById('txnPaid').value = '';
+      document.getElementById('txnRemarks').value = '';
+      showToast(`${currentTxnType} Saved! (${billNo})`);
+      if (shouldRender) renderAll();
+    }
+
+    function deleteTransactionByUid(uid) {
+      openConfirm('Delete Transaction', 'Kya aap sure hain? Stock automatic adjust ho jayega.', () => {
+        const db = getDB();
+        const idx = db.transactions.findIndex(t => t.txn_uid === uid);
+        if (idx === -1) return;
+        const removed = db.transactions[idx];
+        const st = db.stock.find(s => s.item_name === removed.item_name);
+        if (st) {
+          if (removed.txn_type === 'SALE') st.available_weight_kg += Number(removed.net_weight_kg || 0);
+          else st.available_weight_kg = Math.max(0, st.available_weight_kg - Number(removed.net_weight_kg || 0));
+        }
+        db.transactions.splice(idx, 1);
+        saveDB(db);
+        showToast('Transaction deleted & stock updated!');
+        renderAll();
+      });
+    }
+
+    // ==================== PARTIES ====================
+    function saveParty() {
+      const name = document.getElementById('pName').value.trim();
+      if (!name) { showToast('Enter Party Name!', 'error'); return; }
+      const db = getDB();
+      db.parties.unshift({
+        party_id: Date.now() % 1000000,
+        party_name: name,
+        party_type: document.getElementById('pType').value,
+        phone: document.getElementById('pPhone').value.trim(),
+        address: document.getElementById('pAddress').value.trim(),
+        gst_no: document.getElementById('pGst').value.trim(),
+        opening_balance: Number(document.getElementById('pOpening').value || 0)
+      });
+      saveDB(db);
+      ['pName', 'pPhone', 'pAddress', 'pGst', 'pOpening'].forEach(id => document.getElementById(id).value = '');
+      showToast('Party added successfully!');
+      renderAll();
+    }
+
+    function openBalanceModal(partyId) {
+      const party = getDB().parties.find(p => p.party_id === partyId);
+      if (!party) return;
+      editingBalancePartyId = partyId;
+      document.getElementById('balanceModalParty').textContent = party.party_name;
+      document.getElementById('balanceModalInput').value = party.opening_balance || 0;
+      document.getElementById('balanceModal').classList.remove('hidden');
+    }
+    function closeBalanceModal() {
+      document.getElementById('balanceModal').classList.add('hidden');
+      editingBalancePartyId = null;
+    }
+    function saveOpeningBalance() {
+      const val = Number(document.getElementById('balanceModalInput').value);
+      if (isNaN(val)) { showToast('Valid number dalein!', 'error'); return; }
+      const db = getDB();
+      const p = db.parties.find(x => x.party_id === editingBalancePartyId);
+      if (p) p.opening_balance = val;
+      saveDB(db);
+      closeBalanceModal();
+      showToast('Opening Balance updated!');
+      renderAll();
+    }
+
+    function deleteParty(partyId) {
+      const db = getDB();
+      if (db.transactions.some(t => t.party_id === partyId) || db.payments.some(p => p.party_id === partyId)) {
+        showToast('Is party ke bills/payments maujood hain. Pehle unhe delete karein.', 'error');
+        return;
+      }
+      openConfirm('Delete Party', 'Kya aap is party ko delete karna chahte hain?', () => {
+        db.parties = db.parties.filter(p => p.party_id !== partyId);
+        saveDB(db);
+        showToast('Party deleted!');
+        renderAll();
+      });
+    }
+
+    // ==================== EXPENSES & MORTALITY ====================
+    function saveExpense() {
+      const cat = document.getElementById('expCat').value.trim();
+      const amt = Number(document.getElementById('expAmt').value);
+      if (!cat || !amt) { showToast('Category & Amount bharein!', 'error'); return; }
+      const db = getDB();
+      db.expenses.unshift({
+        expense_id: Date.now(),
+        expense_date: todayISO(),
+        category: cat,
+        amount: amt,
+        notes: document.getElementById('expNotes').value.trim()
+      });
+      saveDB(db);
+      ['expCat', 'expAmt', 'expNotes'].forEach(id => document.getElementById(id).value = '');
+      showToast('Expense recorded!');
+      renderAll();
+    }
+
+    function deleteExpense(id) {
+      openConfirm('Delete Expense', 'Is expense entry ko delete karna hai?', () => {
+        const db = getDB();
+        db.expenses = db.expenses.filter(e => e.expense_id !== id);
+        saveDB(db);
+        showToast('Expense deleted!');
+        renderAll();
+      });
+    }
+
+    function saveMortality() {
+      const item = document.getElementById('mortItem').value;
+      const loss = Number(document.getElementById('mortWt').value);
+      if (!loss || loss <= 0) { showToast('Valid loss weight dalein!', 'error'); return; }
+      const db = getDB();
+      const st = db.stock.find(s => s.item_name === item);
+      if (!st || st.available_weight_kg < loss) {
+        showToast(`Stock kam hai! Available: ${st ? st.available_weight_kg.toFixed(2) : 0} kg`, 'error');
+        return;
+      }
+      st.available_weight_kg -= loss;
+      db.mortality.unshift({
+        log_id: Date.now(),
+        log_date: todayISO(),
+        item_name: item,
+        loss_weight_kg: loss,
+        reason: document.getElementById('mortReason').value.trim()
+      });
+      saveDB(db);
+      document.getElementById('mortWt').value = '';
+      document.getElementById('mortReason').value = '';
+      showToast('Weight loss deducted from stock!');
+      renderAll();
+    }
+
+    function resetStockToZero() {
+      openConfirm('Reset Stock', 'Dono items ka stock 0.00 kg karna hai? Bills & ledger safe rahenge.', () => {
+        const db = getDB();
+        db.stock.forEach(s => s.available_weight_kg = 0);
+        saveDB(db);
+        showToast('Stock reset to 0.00 kg!');
+        renderAll();
+      });
+    }
+
+    // ==================== LEDGER & PAYMENTS ====================
+    function savePayment() {
+      const pid = Number(document.getElementById('ledgerParty').value);
+      const amt = Number(document.getElementById('payAmount').value);
+      if (!pid || !amt) { showToast('Select Party & Amount!', 'error'); return; }
+      const db = getDB();
+      db.payments.push({
+        payment_id: 'PAY-' + Date.now(),
+        payment_date: document.getElementById('payDate').value || todayISO(),
+        party_id: pid,
+        mode: document.getElementById('payMode').value.trim() || 'Cash',
+        amount: amt,
+        remarks: document.getElementById('payRemarks').value.trim()
+      });
+      saveDB(db);
+      document.getElementById('payAmount').value = '';
+      document.getElementById('payRemarks').value = '';
+      showToast('Payment saved!');
+      renderAll();
+    }
+
+    function deletePayment(pid) {
+      openConfirm('Delete Payment', 'Is payment entry ko delete karna hai?', () => {
+        const db = getDB();
+        db.payments = db.payments.filter(p => p.payment_id !== pid);
+        saveDB(db);
+        showToast('Payment deleted!');
+        renderAll();
+      });
+    }
+
+    function clearLedgerFilter() {
+      document.getElementById('ledgerFrom').value = '';
+      document.getElementById('ledgerTo').value = '';
+      renderLedger();
+    }
+
+    function computeLedger(partyId, fromStr, toStr) {
+      const db = getDB();
+      const party = db.parties.find(p => p.party_id === Number(partyId));
+      const opening = Number((party && party.opening_balance) || 0);
+      let combined = [];
+
+      db.transactions.filter(t => t.party_id === Number(partyId)).forEach(t => {
+        combined.push({
+          entryType: 'TXN', entryId: t.txn_uid, billNo: t.bill_no, dt: t.txn_date,
+          companyName: t.company_name || '', remarks: t.remarks || '', vehicleNo: t.vehicle_no || '',
+          item: (t.item_name || '').toUpperCase(), birds: Number(t.birds_count || 0),
+          netWeight: Number(t.net_weight_kg || 0), rate: Number(t.rate_per_kg || 0),
+          tcs: Number(t.tcs_amount || 0), billAmt: Number(t.total_amount || 0), paidAmt: Number(t.paid_amount || 0)
+        });
+      });
+
+      db.payments.filter(p => p.party_id === Number(partyId)).forEach(p => {
+        combined.push({
+          entryType: 'PAYMENT', entryId: p.payment_id, billNo: p.payment_id, dt: p.payment_date,
+          companyName: '', remarks: p.remarks || '', vehicleNo: '',
+          item: p.mode + (p.remarks ? ' - ' + p.remarks : ''), birds: 0,
+          netWeight: 0, rate: 0, tcs: 0, billAmt: 0, paidAmt: Number(p.amount || 0)
+        });
+      });
+
+      combined.sort((a, b) => String(a.dt).localeCompare(String(b.dt)));
+
+      let prevBal = opening;
+      if (fromStr) {
+        combined.filter(r => r.dt < fromStr).forEach(r => prevBal += (r.billAmt - r.paidAmt));
+        combined = combined.filter(r => r.dt >= fromStr);
+      }
+      if (toStr) combined = combined.filter(r => r.dt <= toStr);
+
+      let running = prevBal;
+      combined.forEach(r => {
+        running += (r.billAmt - r.paidAmt);
+        r.balance = running;
+      });
+
+      return { party, prevBal, rows: combined, closingBal: running };
+    }
+
+    function renderLedger() {
+      const pid = document.getElementById('ledgerParty').value;
+      if (!pid) return;
+      const fromStr = document.getElementById('ledgerFrom').value;
+      const toStr = document.getElementById('ledgerTo').value;
+      const { prevBal, rows, closingBal } = computeLedger(pid, fromStr, toStr);
+
+      document.getElementById('ledgerPrevBadge').textContent = 'Prev: ₹' + fmtIn(prevBal);
+      document.getElementById('ledgerCloseBadge').textContent = 'Closing: ₹' + fmtIn(closingBal);
+
+      const tbody = document.getElementById('ledgerTable');
+      let html = `
+        <tr class="bg-slate-50 font-bold">
+          <td colspan="6" class="py-2 px-2 text-center">PREVIOUS BALANCE</td>
+          <td class="py-2 px-2 text-right text-blue-700">₹${fmtIn(prevBal)}</td>
+          <td class="py-2 px-2 text-right">-</td>
+          <td class="py-2 px-2 text-right text-rose-600">₹${fmtIn(prevBal)}</td>
+          <td class="py-2 px-2 text-center">-</td>
+        </tr>`;
+      if (!rows.length) {
+        html += `<tr><td colspan="10" class="py-4 text-center text-slate-400">No transactions in selected period.</td></tr>`;
+      } else {
+        html += rows.map(r => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-2">${fmtDate(r.dt)}</td>
+            <td class="py-2 px-2">${r.companyName || '-'}</td>
+            <td class="py-2 px-2">${r.vehicleNo || '-'}</td>
+            <td class="py-2 px-2 font-semibold">${r.item}</td>
+            <td class="py-2 px-2 text-right">${r.netWeight ? fmtIn(r.netWeight) : '-'}</td>
+            <td class="py-2 px-2 text-right">${r.rate ? fmtIn(r.rate) : '-'}</td>
+            <td class="py-2 px-2 text-right font-bold text-blue-700">${r.billAmt > 0 ? '₹' + fmtIn(r.billAmt) : ''}</td>
+            <td class="py-2 px-2 text-right font-bold text-emerald-700">${r.paidAmt > 0 ? '₹' + fmtIn(r.paidAmt) : ''}</td>
+            <td class="py-2 px-2 text-right font-bold text-rose-600">₹${fmtIn(r.balance)}</td>
+            <td class="py-2 px-2 text-center">
+              <button onclick="${r.entryType === 'TXN' ? `deleteTransactionByUid('${r.entryId}')` : `deletePayment('${r.entryId}')`}" class="text-rose-600 hover:bg-rose-50 px-2 py-1 rounded">🗑️</button>
+            </td>
+          </tr>
+        `).join('');
+      }
+      tbody.innerHTML = html;
+    }
+
+    // ==================== EXPORTS (PDF / IMAGE / EXCEL / WHATSAPP) ====================
+    function generateLedgerPdfDoc(party, fromDisp, toDisp, prevBal, expanded, filename) {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const shop = getShopInfo();
+      const marginX = 10, totalW = 277;
+      const colWidths = [22, 26, 22, 24, 30, 14, 21, 18, 15, 28, 28, 29];
+      const headers = ['DATE', 'COMPANY NAME', 'REMARKS', 'VEHICLE', 'ITEM', 'BIRDS', 'N.WT', 'PRICE', 'TCS', 'SALES', 'RECEIPTS', 'BALANCE'];
+      const closingBal = expanded.length ? expanded[expanded.length - 1].balance : prevBal;
+
+      const hdrY = 10, hdrH = 30, leftW = 172, rightW = 105;
+      doc.setDrawColor(0); doc.setLineWidth(0.4);
+      doc.rect(marginX, hdrY, leftW, hdrH);
+      doc.rect(marginX + leftW, hdrY, rightW, hdrH);
+
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(0);
+      let ly = hdrY + 8;
+      doc.text((shop.shopName || 'AK SOFTWARE').toUpperCase(), marginX + 6, ly); ly += 6;
+      doc.setFontSize(9);
+      if (shop.address) { doc.text(shop.address.toUpperCase(), marginX + 6, ly); ly += 5; }
+      if (shop.mobile) { doc.text('MOB: ' + shop.mobile, marginX + 6, ly); ly += 5; }
+      if (shop.gstNo || shop.bankDetails) {
+        doc.setFontSize(8);
+        doc.text([shop.gstNo ? 'GST: ' + shop.gstNo : '', shop.bankDetails ? 'A/C: ' + shop.bankDetails : ''].filter(Boolean).join('  |  '), marginX + 6, hdrY + 27);
+      }
+
+      const rx = marginX + leftW + rightW / 2;
+      doc.setFontSize(11); doc.text('CUSTOMER LEDGER', rx, hdrY + 6, { align: 'center' });
+      doc.setFontSize(8.5); doc.setTextColor(0, 128, 0);
+      doc.text(`FROM : ${fromDisp}   TO : ${toDisp}`, rx, hdrY + 11.5, { align: 'center' });
+      doc.text(`CUSTOMER: ${(party ? party.party_name : '').toUpperCase()}`, rx, hdrY + 16.5, { align: 'center' });
+      doc.text(`GST NO: ${party && party.gst_no ? party.gst_no : ''}`, rx, hdrY + 21, { align: 'center' });
+      doc.setFontSize(12); doc.setTextColor(205, 0, 0);
+      doc.text(`BALANCE : ${fmtIn(closingBal)}`, rx, hdrY + 27, { align: 'center' });
+
+      let y = hdrY + hdrH;
+      const drawTH = atY => {
+        doc.setFillColor(144, 238, 144); doc.rect(marginX, atY, totalW, 8.5, 'FD');
+        let cx = marginX; doc.setFontSize(7.5); doc.setTextColor(0);
+        headers.forEach((h, i) => {
+          doc.rect(cx, atY, colWidths[i], 8.5);
+          doc.text(h, cx + colWidths[i] / 2, atY + 5.5, { align: 'center' });
+          cx += colWidths[i];
+        });
+        return atY + 8.5;
+      };
+      y = drawTH(y);
+
+      const rowH = 7;
+      let cx = marginX;
+      const prevW = colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3];
+      doc.rect(cx, y, prevW, rowH); doc.setTextColor(0); doc.text('PREVIOUS BALANCE', cx + prevW / 2, y + 4.8, { align: 'center' });
+      cx += prevW;
+      for (let i = 4; i < 12; i++) {
+        doc.rect(cx, y, colWidths[i], rowH);
+        if (i === 9) { doc.setTextColor(0, 0, 210); doc.text(fmtIn(prevBal), cx + colWidths[i] - 2, y + 4.8, { align: 'right' }); }
+        if (i === 11) { doc.setTextColor(205, 0, 0); doc.text(fmtIn(prevBal), cx + colWidths[i] - 2, y + 4.8, { align: 'right' }); }
+        cx += colWidths[i];
+      }
+      y += rowH;
+
+      let totBirds = 0, totNwt = 0, totTcs = 0, totSales = 0, totRec = 0;
+      expanded.forEach(r => {
+        if (y > 180) { doc.addPage(); y = drawTH(12); }
+        const bAmt = Number(r.billAmt || 0), pAmt = Number(r.paidAmt || 0), isSale = bAmt > 0;
+        totBirds += Number(r.birds || 0); totNwt += Number(r.netWeight || 0); totTcs += Number(r.tcs || 0);
+        totSales += bAmt; totRec += pAmt;
+        const cells = [
+          fmtDate(r.dt), String(r.companyName || '').toUpperCase().slice(0, 14), String(r.remarks || '').slice(0, 12),
+          String(r.vehicleNo || '').toUpperCase().slice(0, 13), String(r.item || '').toUpperCase().slice(0, 18),
+          isSale ? String(r.birds || 0) : '', isSale ? fmtIn(r.netWeight || 0) : '', isSale ? fmtIn(r.rate || 0) : '',
+          isSale ? fmtIn(r.tcs || 0) : '', bAmt > 0 ? fmtIn(bAmt) : '', pAmt > 0 ? fmtIn(pAmt) : '', fmtIn(r.balance)
+        ];
+        cx = marginX;
+        cells.forEach((txt, i) => {
+          doc.rect(cx, y, colWidths[i], rowH);
+          doc.setTextColor(i === 9 ? 0 : i === 10 ? 0 : i === 11 ? 205 : 0, i === 10 ? 128 : 0, i === 9 ? 210 : 0);
+          if (i >= 5) doc.text(txt, cx + colWidths[i] - 2, y + 4.8, { align: 'right' });
+          else if (i === 0 || i === 3) doc.text(txt, cx + colWidths[i] / 2, y + 4.8, { align: 'center' });
+          else doc.text(txt, cx + 2, y + 4.8);
+          cx += colWidths[i];
+        });
+        y += rowH;
+      });
+
+      const span9 = colWidths.slice(0, 9).reduce((a, b) => a + b, 0);
+      const drawSummary = (label, salesVal, recVal) => {
+        doc.setFillColor(144, 238, 144); doc.rect(marginX, y, totalW, 7.5, 'FD');
+        doc.rect(marginX, y, span9, 7.5); doc.setTextColor(0); doc.text(label, marginX + span9 / 2, y + 5, { align: 'center' });
+        let sx = marginX + span9;
+        doc.rect(sx, y, colWidths[9], 7.5); doc.setTextColor(0, 0, 210); doc.text(salesVal, sx + colWidths[9] - 2, y + 5, { align: 'right' }); sx += colWidths[9];
+        doc.rect(sx, y, colWidths[10], 7.5); doc.setTextColor(0, 128, 0); doc.text(recVal, sx + colWidths[10] - 2, y + 5, { align: 'right' }); sx += colWidths[10];
+        doc.rect(sx, y, colWidths[11], 7.5);
+        y += 7.5;
+      };
+      drawSummary('BETWEEN DAYS TOTAL', fmtIn(totSales), fmtIn(totRec));
+      drawSummary('GRAND TOTAL', fmtIn(prevBal + totSales), fmtIn(totRec));
+      drawSummary('CLOSING BALANCE', fmtIn(closingBal), '');
+
+      doc.setFontSize(8); doc.setTextColor(0);
+      doc.text('Powered by AK Software', marginX + totalW / 2, y + 12, { align: 'center' });
+      doc.save(filename);
+    }
+
+    function generateLedgerImageCanvas(party, fromDisp, toDisp, prevBal, expanded, filename) {
+      const shop = getShopInfo();
+      const closingBal = expanded.length ? expanded[expanded.length - 1].balance : prevBal;
+      const scale = 2, mx = 30, my = 30;
+      const colWidths = [96, 118, 96, 106, 136, 62, 92, 80, 68, 124, 124, 130];
+      const totalW = colWidths.reduce((a, b) => a + b, 0);
+      const headers = ['DATE', 'COMPANY NAME', 'REMARKS', 'VEHICLE', 'ITEM', 'BIRDS', 'N.WT', 'PRICE', 'TCS', 'SALES', 'RECEIPTS', 'BALANCE'];
+      const hdrH = 120, thH = 36, rowH = 30, sumH = 32;
+      const totalH = my * 2 + hdrH + thH + rowH + (expanded.length * rowH) + (3 * sumH) + 40;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = (totalW + mx * 2) * scale;
+      canvas.height = totalH * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(scale, scale);
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, totalW + mx * 2, totalH);
+
+      const box = (x, y, w, h, fill) => {
+        if (fill) { ctx.fillStyle = fill; ctx.fillRect(x, y, w, h); }
+        ctx.strokeStyle = '#000'; ctx.lineWidth = 1.2; ctx.strokeRect(x, y, w, h);
+      };
+      const txt = (t, x, y, font, color, align = 'left') => {
+        ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'middle';
+        ctx.fillText(String(t || ''), x, y);
+      };
+
+      box(mx, my, 760, hdrH, '#fff'); box(mx + 760, my, totalW - 760, hdrH, '#fff');
+      txt((shop.shopName || 'AK SOFTWARE').toUpperCase(), mx + 18, my + 28, 'bold 20px Arial', '#000');
+      if (shop.address) txt(shop.address.toUpperCase(), mx + 18, my + 54, 'bold 13px Arial', '#000');
+      if (shop.mobile) txt('MOB: ' + shop.mobile, mx + 18, my + 78, 'bold 13px Arial', '#000');
+
+      const rx = mx + 760 + (totalW - 760) / 2;
+      txt('CUSTOMER LEDGER', rx, my + 22, 'bold 16px Arial', '#000', 'center');
+      txt(`FROM : ${fromDisp}  TO : ${toDisp}`, rx, my + 46, 'bold 12px Arial', '#008000', 'center');
+      txt(`CUSTOMER: ${(party ? party.party_name : '').toUpperCase()}`, rx, my + 68, 'bold 12px Arial', '#008000', 'center');
+      txt(`BALANCE : ${fmtIn(closingBal)}`, rx, my + 98, 'bold 18px Arial', '#cd0000', 'center');
+
+      let y = my + hdrH, cx = mx;
+      headers.forEach((h, i) => { box(cx, y, colWidths[i], thH, '#90ee90'); txt(h, cx + colWidths[i] / 2, y + thH / 2, 'bold 11.5px Arial', '#000', 'center'); cx += colWidths[i]; });
+      y += thH;
+
+      cx = mx;
+      const prevW = colWidths.slice(0, 4).reduce((a, b) => a + b, 0);
+      box(cx, y, prevW, rowH, '#fff'); txt('PREVIOUS BALANCE', cx + prevW / 2, y + rowH / 2, 'bold 11.5px Arial', '#000', 'center'); cx += prevW;
+      for (let i = 4; i < 12; i++) {
+        box(cx, y, colWidths[i], rowH, '#fff');
+        if (i === 9) txt(fmtIn(prevBal), cx + colWidths[i] - 8, y + rowH / 2, 'bold 11.5px Arial', '#0000d2', 'right');
+        if (i === 11) txt(fmtIn(prevBal), cx + colWidths[i] - 8, y + rowH / 2, 'bold 11.5px Arial', '#cd0000', 'right');
+        cx += colWidths[i];
+      }
+      y += rowH;
+
+      let totSales = 0, totRec = 0;
+      expanded.forEach(r => {
+        const bAmt = Number(r.billAmt || 0), pAmt = Number(r.paidAmt || 0), isSale = bAmt > 0;
+        totSales += bAmt; totRec += pAmt;
+        const cells = [
+          fmtDate(r.dt), String(r.companyName || '').toUpperCase().slice(0, 14), String(r.remarks || '').slice(0, 12),
+          String(r.vehicleNo || '').toUpperCase().slice(0, 13), String(r.item || '').toUpperCase().slice(0, 18),
+          isSale ? String(r.birds || 0) : '', isSale ? fmtIn(r.netWeight || 0) : '', isSale ? fmtIn(r.rate || 0) : '',
+          isSale ? fmtIn(r.tcs || 0) : '', bAmt > 0 ? fmtIn(bAmt) : '', pAmt > 0 ? fmtIn(pAmt) : '', fmtIn(r.balance)
+        ];
+        cx = mx;
+        cells.forEach((v, i) => {
+          box(cx, y, colWidths[i], rowH, '#fff');
+          const c = i === 9 ? '#0000d2' : i === 10 ? '#008000' : i === 11 ? '#cd0000' : '#000';
+          if (i >= 5) txt(v, cx + colWidths[i] - 8, y + rowH / 2, 'bold 11.5px Arial', c, 'right');
+          else if (i === 0 || i === 3) txt(v, cx + colWidths[i] / 2, y + rowH / 2, 'bold 11.5px Arial', c, 'center');
+          else txt(v, cx + 8, y + rowH / 2, 'bold 11.5px Arial', c, 'left');
+          cx += colWidths[i];
+        });
+        y += rowH;
+      });
+
+      const span9 = colWidths.slice(0, 9).reduce((a, b) => a + b, 0);
+      [['BETWEEN DAYS TOTAL', fmtIn(totSales), fmtIn(totRec)], ['GRAND TOTAL', fmtIn(prevBal + totSales), fmtIn(totRec)], ['CLOSING BALANCE', fmtIn(closingBal), '']].forEach(([lbl, s, r]) => {
+        box(mx, y, span9, sumH, '#90ee90'); txt(lbl, mx + span9 / 2, y + sumH / 2, 'bold 11.5px Arial', '#000', 'center');
+        let sx = mx + span9;
+        box(sx, y, colWidths[9], sumH, '#90ee90'); txt(s, sx + colWidths[9] - 8, y + sumH / 2, 'bold 11.5px Arial', '#0000d2', 'right'); sx += colWidths[9];
+        box(sx, y, colWidths[10], sumH, '#90ee90'); txt(r, sx + colWidths[10] - 8, y + sumH / 2, 'bold 11.5px Arial', '#008000', 'right'); sx += colWidths[10];
+        box(sx, y, colWidths[11], sumH, '#90ee90');
+        y += sumH;
+      });
+
+      txt('Powered by AK Software', mx + totalW / 2, y + 22, 'bold 12px Arial', '#000', 'center');
+      canvas.toBlob(blob => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        a.click();
+      }, 'image/png');
+    }
+
+    function expandLedgerRows(rows, prevBal) {
+      let running = prevBal;
+      const expanded = [];
+      rows.forEach(r => {
+        if (r.entryType === 'TXN') {
+          running += r.billAmt;
+          expanded.push({ ...r, paidAmt: 0, balance: running });
+          if (r.paidAmt > 0) {
+            running -= r.paidAmt;
+            expanded.push({ dt: r.dt, companyName: '', remarks: '', vehicleNo: '', item: 'PAID (' + r.billNo + ')', birds: 0, netWeight: 0, rate: 0, tcs: 0, billAmt: 0, paidAmt: r.paidAmt, balance: running });
+          }
+        } else {
+          running -= r.paidAmt;
+          expanded.push({ ...r, billAmt: 0, balance: running });
+        }
+      });
+      return expanded;
+    }
+
+    function downloadLedgerPdf() {
+      const pid = document.getElementById('ledgerParty').value;
+      if (!pid) return;
+      const fromStr = document.getElementById('ledgerFrom').value;
+      const toStr = document.getElementById('ledgerTo').value;
+      const { party, prevBal, rows } = computeLedger(pid, fromStr, toStr);
+      const expanded = expandLedgerRows(rows, prevBal);
+      const fromD = fromStr ? fmtDate(fromStr) : fmtDate(todayISO());
+      const toD = toStr ? fmtDate(toStr) : fmtDate(todayISO());
+      generateLedgerPdfDoc(party, fromD, toD, prevBal, expanded, `${party.party_name.replace(/\W+/g, '_')}_Ledger.pdf`);
+    }
+
+    function downloadLedgerImage() {
+      const pid = document.getElementById('ledgerParty').value;
+      if (!pid) return;
+      const fromStr = document.getElementById('ledgerFrom').value;
+      const toStr = document.getElementById('ledgerTo').value;
+      const { party, prevBal, rows } = computeLedger(pid, fromStr, toStr);
+      const expanded = expandLedgerRows(rows, prevBal);
+      const fromD = fromStr ? fmtDate(fromStr) : fmtDate(todayISO());
+      const toD = toStr ? fmtDate(toStr) : fmtDate(todayISO());
+      generateLedgerImageCanvas(party, fromD, toD, prevBal, expanded, `${party.party_name.replace(/\W+/g, '_')}_Ledger.png`);
+    }
+
+    function downloadBillPdf(billNo) {
+      const db = getDB();
+      const items = db.transactions.filter(t => t.bill_no === billNo);
+      if (!items.length) return;
+      const first = items[0];
+      const { party, prevBal } = computeLedger(first.party_id, '', '');
+      const expanded = items.map(t => ({
+        entryType: 'TXN', dt: t.txn_date, billNo: t.bill_no, companyName: t.company_name,
+        remarks: t.remarks, vehicleNo: t.vehicle_no, item: t.item_name.toUpperCase(),
+        birds: t.birds_count, netWeight: t.net_weight_kg, rate: t.rate_per_kg, tcs: t.tcs_amount,
+        billAmt: t.total_amount, paidAmt: t.paid_amount
+      }));
+      const rows = expandLedgerRows(expanded, 0);
+      generateLedgerPdfDoc(party, fmtDate(first.txn_date), fmtDate(first.txn_date), 0, rows, `${first.party_name.replace(/\W+/g, '_')}_${billNo}.pdf`);
+    }
+
+    function downloadBillImage(billNo) {
+      const db = getDB();
+      const items = db.transactions.filter(t => t.bill_no === billNo);
+      if (!items.length) return;
+      const first = items[0];
+      const party = db.parties.find(p => p.party_id === first.party_id);
+      const expanded = items.map(t => ({
+        entryType: 'TXN', dt: t.txn_date, billNo: t.bill_no, companyName: t.company_name,
+        remarks: t.remarks, vehicleNo: t.vehicle_no, item: t.item_name.toUpperCase(),
+        birds: t.birds_count, netWeight: t.net_weight_kg, rate: t.rate_per_kg, tcs: t.tcs_amount,
+        billAmt: t.total_amount, paidAmt: t.paid_amount
+      }));
+      const rows = expandLedgerRows(expanded, 0);
+      generateLedgerImageCanvas(party, fmtDate(first.txn_date), fmtDate(first.txn_date), 0, rows, `${first.party_name.replace(/\W+/g, '_')}_${billNo}.png`);
+    }
+
+    function downloadLastBillPdf() {
+      const db = getDB();
+      if (!db.transactions.length) { showToast('Koi bill save nahi hai!', 'error'); return; }
+      downloadBillPdf(db.transactions[0].bill_no);
+    }
+
+    function shareLastBillWhatsApp() {
+      const db = getDB();
+      if (!db.transactions.length) { showToast('Pehle ek bill save karein!', 'error'); return; }
+      const t = db.transactions[0];
+      const shop = getShopInfo().shopName || 'AK SOFTWARE';
+      const msg = `*${shop}*\nBill No: ${t.bill_no}\nDate: ${fmtDate(t.txn_date)}\nParty: ${t.party_name}\nType: ${t.txn_type}\nItem: ${t.item_name} (${t.net_weight_kg} kg @ ₹${t.rate_per_kg})\nTotal: ₹${fmtIn(t.total_amount)}\nPaid: ₹${fmtIn(t.paid_amount)}\nBalance Due: ₹${fmtIn(t.balance_due)}`;
+      window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+    }
+
+    function downloadExcel() {
+      const db = getDB();
+      const rows = db.transactions.map(t => ({
+        'Bill No': t.bill_no, 'Date': t.txn_date, 'Type': t.txn_type, 'Party': t.party_name,
+        'Company': t.company_name, 'Vehicle': t.vehicle_no, 'Item': t.item_name,
+        'Birds': t.birds_count, 'Weight (kg)': t.net_weight_kg, 'Rate': t.rate_per_kg,
+        'TCS': t.tcs_amount, 'Total': t.total_amount, 'Paid': t.paid_amount, 'Due': t.balance_due
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'AK Software Report');
+      XLSX.writeFile(wb, 'AK_Software_Report.xlsx');
+      showToast('Excel report downloaded!');
+    }
+
+    // ==================== SETTINGS / BACKUP / CLOUD SYNC ====================
+    function saveShopInfo() {
+      const info = {
+        shopName: document.getElementById('siName').value.trim(),
+        address: document.getElementById('siAddr').value.trim(),
+        mobile: document.getElementById('siMobile').value.trim(),
+        gstNo: document.getElementById('siGst').value.trim(),
+        bankDetails: document.getElementById('siBank').value.trim()
+      };
+      localStorage.setItem(SHOP_KEY, JSON.stringify(info));
+      showToast('Shop Info saved!');
+    }
+
+    function exportJsonBackup() {
+      const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), shopInfo: getShopInfo(), db: getDB() }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `AK_Software_Backup_${todayISO()}.json`;
+      a.click();
+      showToast('Backup JSON downloaded!');
+    }
+
+    function importJsonBackup(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const db = parsed.db || parsed;
+          if (!db.parties || !db.transactions) { showToast('Invalid backup file!', 'error'); return; }
+          saveDB(db);
+          if (parsed.shopInfo) localStorage.setItem(SHOP_KEY, JSON.stringify(parsed.shopInfo));
+          showToast('Backup restored successfully!');
+          renderAll();
+        } catch (err) {
+          showToast('Error reading backup file', 'error');
+        } finally {
+          input.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function saveCloudUrl() {
+      const url = document.getElementById('cloudUrlInput').value.trim().replace(/\/+$/, '');
+      localStorage.setItem(CLOUD_KEY, url);
+      showToast(url ? 'Firebase Cloud URL saved!' : 'Cloud Sync cleared.');
+    }
+
+    async function pushToCloud() {
+      const url = localStorage.getItem(CLOUD_KEY);
+      if (!url) { showToast('Pehle Firebase URL save karein!', 'error'); return; }
+      try {
+        await fetch(url + '/ak_software_data.json', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ updatedAt: new Date().toISOString(), shopInfo: getShopInfo(), db: getDB() })
+        });
+        document.getElementById('desktopStatusBadge').innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Cloud Synced';
+        document.getElementById('mobileStatusBadge').innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Cloud Synced';
+        showToast('Data pushed to Cloud!');
+      } catch (e) {
+        showToast('Cloud push failed!', 'error');
+      }
+    }
+
+    async function pullFromCloud() {
+      const url = localStorage.getItem(CLOUD_KEY);
+      if (!url) { showToast('Pehle Firebase URL save karein!', 'error'); return; }
+      try {
+        const res = await fetch(url + '/ak_software_data.json');
+        const data = await res.json();
+        if (!data || !data.db) { showToast('No data found on Cloud', 'error'); return; }
+        saveDB(data.db);
+        if (data.shopInfo) localStorage.setItem(SHOP_KEY, JSON.stringify(data.shopInfo));
+        renderAll();
+        showToast('Data pulled from Cloud!');
+      } catch (e) {
+        showToast('Cloud pull failed!', 'error');
+      }
+    }
+
+    // ==================== RENDER FUNCTIONS ====================
+    function renderAll() {
+      const db = getDB();
+      const shop = getShopInfo();
+      document.getElementById('siName').value = shop.shopName || '';
+      document.getElementById('siAddr').value = shop.address || '';
+      document.getElementById('siMobile').value = shop.mobile || '';
+      document.getElementById('siGst').value = shop.gstNo || '';
+      document.getElementById('siBank').value = shop.bankDetails || '';
+      document.getElementById('cloudUrlInput').value = localStorage.getItem(CLOUD_KEY) || '';
+
+      // Populate selects
+      const partySelectOpts = db.parties.map(p => `<option value="${p.party_id}">${p.party_name} (${p.party_type})</option>`).join('');
+      const prevTxnParty = document.getElementById('txnParty').value;
+      const prevLedgerParty = document.getElementById('ledgerParty').value;
+      document.getElementById('txnParty').innerHTML = partySelectOpts;
+      document.getElementById('ledgerParty').innerHTML = partySelectOpts;
+      if (prevTxnParty && db.parties.some(p => p.party_id == prevTxnParty)) document.getElementById('txnParty').value = prevTxnParty;
+      if (prevLedgerParty && db.parties.some(p => p.party_id == prevLedgerParty)) document.getElementById('ledgerParty').value = prevLedgerParty;
+
+      // KPI Calculations
+      let sales = 0, salesKg = 0, salesCnt = 0, purchase = 0, purKg = 0, purCnt = 0;
+      db.transactions.forEach(t => {
+        if (t.txn_type === 'SALE') { sales += Number(t.total_amount); salesKg += Number(t.net_weight_kg); salesCnt++; }
+        else { purchase += Number(t.total_amount); purKg += Number(t.net_weight_kg); purCnt++; }
+      });
+      const totalExp = db.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const totalMort = db.mortality.reduce((s, m) => s + Number(m.loss_weight_kg || 0), 0);
+      const broiler = (db.stock.find(s => s.item_name === 'Broiler Birds') || { available_weight_kg: 0 }).available_weight_kg;
+      const layer = (db.stock.find(s => s.item_name === 'Layer Birds') || { available_weight_kg: 0 }).available_weight_kg;
+      const netPnL = sales - (purchase + totalExp);
+      const margin = sales > 0 ? ((netPnL / sales) * 100).toFixed(1) : '0.0';
+
+      document.getElementById('kpiSales').textContent = '₹' + fmtIn(sales);
+      document.getElementById('kpiSalesMeta').textContent = `${salesKg.toFixed(1)} kg • ${salesCnt} Bills`;
+      document.getElementById('kpiPurchase').textContent = '₹' + fmtIn(purchase);
+      document.getElementById('kpiPurchaseMeta').textContent = `${purKg.toFixed(1)} kg • ${purCnt} Bills`;
+      document.getElementById('kpiStock').textContent = `${(broiler + layer).toFixed(2)} kg`;
+      document.getElementById('kpiStockMeta').textContent = `Broiler: ${broiler.toFixed(1)} • Layer: ${layer.toFixed(1)}`;
+      document.getElementById('kpiPnL').textContent = '₹' + fmtIn(netPnL);
+      document.getElementById('kpiPnL').className = `text-xl sm:text-2xl font-extrabold mt-2 ${netPnL >= 0 ? 'text-emerald-600' : 'text-rose-600'}`;
+      document.getElementById('kpiPnLMeta').textContent = `Margin: ${margin}% • Exp: ₹${fmtIn(totalExp)}`;
+
+      // Stock Analysis Bars
+      const maxStock = Math.max(broiler, layer, 100);
+      document.getElementById('stockBroilerText').textContent = `${broiler.toFixed(2)} kg available`;
+      document.getElementById('stockBroilerBar').style.width = `${Math.min(100, Math.max(4, (broiler / maxStock) * 100))}%`;
+      document.getElementById('stockLayerText').textContent = `${layer.toFixed(2)} kg available`;
+      document.getElementById('stockLayerBar').style.width = `${Math.min(100, Math.max(4, (layer / maxStock) * 100))}%`;
+      document.getElementById('stockPageBroiler').textContent = `${broiler.toFixed(2)} kg`;
+      document.getElementById('stockPageLayer').textContent = `${layer.toFixed(2)} kg`;
+
+      document.getElementById('mortalityTotalText').textContent = `${totalMort.toFixed(2)} kg deducted`;
+      document.getElementById('mortalityBar').style.width = `${Math.min(100, Math.max(4, totalMort * 2))}%`;
+      document.getElementById('mortalitySubText').textContent = db.mortality.length ? `${db.mortality[0].item_name} • ${db.mortality[0].reason || 'Weight loss'}` : 'No mortality recorded yet';
+
+      document.getElementById('expenseTotalText').textContent = `₹${fmtIn(totalExp)}`;
+      document.getElementById('expenseBar').style.width = `${Math.min(100, Math.max(4, sales > 0 ? (totalExp / sales) * 100 : (totalExp > 0 ? 40 : 4)))}%`;
+      document.getElementById('expenseSubText').textContent = db.expenses.length ? `${db.expenses[0].category}: ₹${fmtIn(db.expenses[0].amount)}` : 'No expenses recorded yet';
+
+      // Trend Chart (Sales vs Purchase last 6 entries or baseline)
+      const trendEl = document.getElementById('trendChart');
+      const months = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      trendEl.innerHTML = months.map((m, idx) => {
+        const sH = idx === 5 && sales > 0 ? Math.min(100, Math.max(20, (sales / Math.max(sales, purchase, 1)) * 100)) : 20 + ((idx * 17) % 55);
+        const pH = idx === 5 && purchase > 0 ? Math.min(100, Math.max(20, (purchase / Math.max(sales, purchase, 1)) * 100)) : 15 + ((idx * 23) % 50);
+        return `
+          <div class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+            <div class="flex items-end gap-1 h-24 w-full justify-center">
+              <div class="w-2.5 sm:w-3 bg-emerald-500 rounded-t-sm" style="height:${sH}%"></div>
+              <div class="w-2.5 sm:w-3 bg-sky-600 rounded-t-sm" style="height:${pH}%"></div>
+            </div>
+            <span class="text-[10px] text-slate-500 font-medium">${m}</span>
+          </div>`;
+      }).join('');
+
+      // Top Customer Khata Due
+      const dueEl = document.getElementById('topDueList');
+      const partyDues = db.parties.map(p => ({ party: p, bal: computeLedger(p.party_id, '', '').closingBal })).sort((a, b) => b.bal - a.bal).slice(0, 4);
+      dueEl.innerHTML = partyDues.map(x => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+          <div>
+            <div class="text-xs font-bold text-slate-800">${x.party.party_name}</div>
+            <div class="text-[10px] text-slate-500">${x.party.party_type}</div>
+          </div>
+          <div class="text-xs font-extrabold ${x.bal > 0 ? 'text-rose-600' : 'text-emerald-600'}">₹${fmtIn(x.bal)}</div>
+        </div>`).join('');
+
+      // Parties table
+      document.getElementById('partiesTable').innerHTML = db.parties.map(p => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-2 text-slate-500">#${p.party_id}</td>
+          <td class="py-2.5 px-2 font-bold text-slate-900">${p.party_name}</td>
+          <td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${p.party_type === 'CUSTOMER' ? 'bg-sky-50 text-sky-700' : 'bg-amber-50 text-amber-700'}">${p.party_type}</span></td>
+          <td class="py-2.5 px-2 text-right font-bold text-rose-600">
+            ₹${fmtIn(p.opening_balance)}
+            <button onclick="openBalanceModal(${p.party_id})" class="ml-1 text-sky-600 hover:text-sky-800" title="Edit Opening Balance"><i class="fa-solid fa-pen-to-square"></i></button>
+          </td>
+          <td class="py-2.5 px-2">${p.phone || '-'}</td>
+          <td class="py-2.5 px-2">${p.gst_no || '-'}</td>
+          <td class="py-2.5 px-2 text-center">
+            <button onclick="deleteParty(${p.party_id})" class="text-rose-600 hover:bg-rose-50 px-2 py-1 rounded">🗑️</button>
+          </td>
+        </tr>`).join('');
+
+      // Expenses table
+      document.getElementById('expensesTable').innerHTML = db.expenses.length
+        ? db.expenses.map(e => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-2">${fmtDate(e.expense_date)}</td>
+            <td class="py-2.5 px-2 font-bold">${e.category}</td>
+            <td class="py-2.5 px-2 text-right font-bold text-rose-600">₹${fmtIn(e.amount)}</td>
+            <td class="py-2.5 px-2">${e.notes || '-'}</td>
+            <td class="py-2.5 px-2 text-center"><button onclick="deleteExpense(${e.expense_id})" class="text-rose-600 px-2 py-1 rounded hover:bg-rose-50">🗑️</button></td>
+          </tr>`).join('')
+        : `<tr><td colspan="5" class="py-4 text-center text-slate-400">No expenses recorded yet.</td></tr>`;
+
+      renderTransactions();
+      renderLedger();
+    }
+
+    function renderTransactions() {
+      const db = getDB();
+      const list = searchQuery
+        ? db.transactions.filter(t => t.bill_no.toLowerCase().includes(searchQuery) || t.party_name.toLowerCase().includes(searchQuery) || t.item_name.toLowerCase().includes(searchQuery))
+        : db.transactions;
+
+      const statusBadge = t => {
+        if (t.balance_due <= 0) return '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">Paid</span>';
+        if (t.paid_amount > 0) return '<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold">Partial</span>';
+        return '<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-bold">Due</span>';
+      };
+
+      const recentEl = document.getElementById('recentTxnTable');
+      recentEl.innerHTML = list.length
+        ? list.slice(0, 8).map(t => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-2.5">${fmtDate(t.txn_date)}</td>
+            <td class="py-2.5 px-2.5 font-bold">${t.bill_no}</td>
+            <td class="py-2.5 px-2.5">${t.party_name}</td>
+            <td class="py-2.5 px-2.5"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${t.txn_type === 'SALE' ? 'bg-emerald-50 text-emerald-700' : 'bg-sky-50 text-sky-700'}">${t.txn_type}</span></td>
+            <td class="py-2.5 px-2.5">${t.item_name}</td>
+            <td class="py-2.5 px-2.5 text-right">${t.net_weight_kg} kg</td>
+            <td class="py-2.5 px-2.5 text-right">₹${t.rate_per_kg}</td>
+            <td class="py-2.5 px-2.5 text-right font-bold">₹${fmtIn(t.total_amount)}</td>
+            <td class="py-2.5 px-2.5 text-center">${statusBadge(t)}</td>
+            <td class="py-2.5 px-2.5 text-center whitespace-nowrap">
+              <button onclick="downloadBillPdf('${t.bill_no}')" class="text-rose-600 hover:bg-rose-50 p-1 rounded" title="PDF"><i class="fa-solid fa-file-pdf"></i></button>
+              <button onclick="downloadBillImage('${t.bill_no}')" class="text-purple-600 hover:bg-purple-50 p-1 rounded" title="Image"><i class="fa-solid fa-image"></i></button>
+              <button onclick="deleteTransactionByUid('${t.txn_uid}')" class="text-slate-500 hover:text-rose-600 p-1 rounded" title="Delete"><i class="fa-solid fa-trash"></i></button>
+            </td>
+          </tr>`).join('')
+        : `<tr><td colspan="10" class="py-6 text-center text-slate-400">No transactions yet. Use Quick Billing to add your first bill.</td></tr>`;
+
+      document.getElementById('allTxnTable').innerHTML = list.length
+        ? list.map(t => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-2 font-bold">${t.bill_no}</td>
+            <td class="py-2 px-2">${fmtDate(t.txn_date)}</td>
+            <td class="py-2 px-2"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${t.txn_type === 'SALE' ? 'bg-emerald-50 text-emerald-700' : 'bg-sky-50 text-sky-700'}">${t.txn_type}</span></td>
+            <td class="py-2 px-2">${t.party_name}</td>
+            <td class="py-2 px-2">${t.company_name || '-'}</td>
+            <td class="py-2 px-2">${t.vehicle_no || '-'}</td>
+            <td class="py-2 px-2">${t.item_name}</td>
+            <td class="py-2 px-2 text-right">${t.net_weight_kg} kg</td>
+            <td class="py-2 px-2 text-right">₹${t.rate_per_kg}</td>
+            <td class="py-2 px-2 text-right font-bold">₹${fmtIn(t.total_amount)}</td>
+            <td class="py-2 px-2 text-right text-emerald-700">₹${fmtIn(t.paid_amount)}</td>
+            <td class="py-2 px-2 text-right text-rose-600 font-bold">₹${fmtIn(t.balance_due)}</td>
+            <td class="py-2 px-2 text-center whitespace-nowrap">
+              <button onclick="downloadBillPdf('${t.bill_no}')" class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold">PDF</button>
+              <button onclick="downloadBillImage('${t.bill_no}')" class="px-1.5 py-0.5 rounded bg-purple-600 text-white text-[10px] font-bold">IMG</button>
+              <button onclick="deleteTransactionByUid('${t.txn_uid}')" class="px-1.5 py-0.5 rounded bg-slate-200 text-rose-600 text-[10px] font-bold">✕</button>
+            </td>
+          </tr>`).join('')
+        : `<tr><td colspan="13" class="py-6 text-center text-slate-400">No transactions yet.</td></tr>`;
+    }
+
+    // ==================== INIT ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('txnDate').value = todayISO();
+      document.getElementById('payDate').value = todayISO();
+      renderTxnItems();
+      switchView('dashboard');
+    });
+  </script>
+</body>
+</html>
